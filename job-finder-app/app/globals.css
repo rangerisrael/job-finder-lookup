@@ -1,0 +1,393 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+  Design tokens (see .claude/skills/ui-design/references/design-tokens.md).
+  One palette, exposed two ways:
+  - shadcn/ui names (background, foreground, card, primary, muted = a BACKGROUND, muted-foreground = text, ...)
+  - this app's own aliases (bg, surface, surface-2, fg, brand, on-brand, ...), used by the existing markup.
+  Contrast pairs were checked with scripts/check_contrast.py (AA or better).
+*/
+:root {
+  /* Light: crisp blue on white. Blue primary, deep navy text, slate secondary text, pale blue tints.
+     Contrast (scripts/check_contrast.py): text 15.8:1, muted 5.4:1 on white, white on blue 5.2:1,
+     blue on its tint 4.6:1, field borders 3.2:1. */
+  --bg: #f8fafd;
+  --surface: #ffffff;
+  --surface-2: #eef3fb;
+  --border: #e3e8f0;
+  --input: #8592a8;
+  --text: #0f1e3d;
+  --text-muted: #5b6b86;
+  --brand: #2463eb;
+  --brand-hover: #1d4fd8;
+  --brand-soft: #edf3fe;
+  --on-brand: #ffffff;
+  --amber: #b45309;
+  --amber-soft: #fef3e2;
+  --tertiary: #1e3a8a;
+  --tertiary-soft: #e0e7ff;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #d92d20;
+  --ring: #2463eb;
+  --card-shadow: 0 1px 2px rgb(15 30 61 / 0.05), 0 12px 32px -16px rgb(36 99 235 / 0.18);
+  /* Glass: frosted, see-through surfaces over the soft blue blobs behind the page. */
+  --glass: rgb(255 255 255 / 0.66);
+  --glass-strong: rgb(255 255 255 / 0.82);
+  --glass-border: rgb(255 255 255 / 0.8);
+  --glass-edge: rgb(15 30 61 / 0.08);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.95);
+  --blob-1: rgb(36 99 235 / 0.16);
+  --blob-2: rgb(96 165 250 / 0.2);
+  --blob-3: rgb(147 197 253 / 0.22);
+  --radius: 0.75rem;
+  color-scheme: light dark;
+
+  /* shadcn/ui variable set, mapped onto the palette above. */
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--surface-2);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+}
+
+/*
+  Dark theme. <html data-theme> is set before paint by THEME_SCRIPT (lib/theme.ts) from the user's choice
+  (Light / Dark / System). Without JavaScript the OS setting decides. Keep the two token blocks identical.
+*/
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* Desaturated green-black surfaces; lighter green brand with dark text on it. */
+  --bg: #0e1411;
+  --surface: #161e1a;
+  --surface-2: #1f2924;
+  --border: #2b3731;
+  --input: #5d6b63; /* 3.04:1 on surface */
+  --text: #ecefe9;
+  --text-muted: #9ba79f;
+  --brand: #7fd1a3;
+  --brand-hover: #9fdcb9;
+  --brand-soft: #1c3328;
+  --on-brand: #0b1a12;
+  --amber: #f5b454;
+  --amber-soft: #33270f;
+  --tertiary: #ffb2b9;
+  --tertiary-soft: #3d1820;
+  --success: #4ade80;
+  --warning: #f5b454;
+  --danger: #f87171;
+  --ring: #7fd1a3;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -12px rgb(0 0 0 / 0.5);
+  --glass: rgb(22 30 26 / 0.55);
+  --glass-strong: rgb(31 41 36 / 0.72);
+  --glass-border: rgb(255 255 255 / 0.09);
+  --glass-edge: rgb(0 0 0 / 0.35);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --blob-1: rgb(127 209 163 / 0.16);
+  --blob-2: rgb(245 180 84 / 0.1);
+  --blob-3: rgb(255 178 185 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    /* Desaturated green-black surfaces; lighter green brand with dark text on it. */
+    --bg: #0e1411;
+    --surface: #161e1a;
+    --surface-2: #1f2924;
+    --border: #2b3731;
+    --input: #5d6b63; /* 3.04:1 on surface */
+    --text: #ecefe9;
+    --text-muted: #9ba79f;
+    --brand: #7fd1a3;
+    --brand-hover: #9fdcb9;
+    --brand-soft: #1c3328;
+    --on-brand: #0b1a12;
+    --amber: #f5b454;
+    --amber-soft: #33270f;
+    --tertiary: #ffb2b9;
+    --tertiary-soft: #3d1820;
+    --success: #4ade80;
+    --warning: #f5b454;
+    --danger: #f87171;
+    --ring: #7fd1a3;
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -12px rgb(0 0 0 / 0.5);
+    --glass: rgb(22 30 26 / 0.55);
+    --glass-strong: rgb(31 41 36 / 0.72);
+    --glass-border: rgb(255 255 255 / 0.09);
+    --glass-edge: rgb(0 0 0 / 0.35);
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    --blob-1: rgb(127 209 163 / 0.16);
+    --blob-2: rgb(245 180 84 / 0.1);
+    --blob-3: rgb(255 178 185 / 0.08);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Tailwind `dark:` follows the chosen theme, not only the OS. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* No staggered colour fades while the theme switches. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
+@theme inline {
+  /* App aliases */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--text);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-soft: var(--tertiary-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  /* shadcn/ui */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Radius: shadcn scale plus the app's card/control names */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-card: calc(var(--radius) + 4px);
+  --radius-control: calc(var(--radius) - 2px);
+
+  --shadow-card: var(--card-shadow);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-border: var(--glass-border);
+
+  /* Editorial type: Space Grotesk headings, Instrument Sans body, Space Mono labels and code. */
+  --font-sans: var(--font-instrument);
+  --font-mono: var(--font-space-mono);
+  --font-display: var(--font-space-grotesk), var(--font-instrument);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--bg);
+    /* Keeps the colour blobs (body::before) behind the content but above the page colour. */
+    isolation: isolate;
+    color: var(--text);
+    font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6;
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  /* Soft colour blobs the glass surfaces blur. Fixed, so they don't scroll away. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42rem 32rem at 8% -6%, var(--blob-1), transparent 70%),
+      radial-gradient(36rem 30rem at 100% 18%, var(--blob-2), transparent 70%),
+      radial-gradient(40rem 34rem at 40% 108%, var(--blob-3), transparent 70%),
+      radial-gradient(28rem 24rem at 92% 92%, var(--blob-1), transparent 70%);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  /* In the base layer so component utilities (e.g. shadcn's focus ring) can override it. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--brand) 22%, transparent);
+  }
+}
+
+@layer components {
+  .card {
+    @apply glass rounded-card p-5 sm:p-6;
+  }
+  .btn-primary,
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0;
+  }
+  .btn-primary {
+    @apply bg-brand text-on-brand shadow-[0_1px_2px_rgb(0_0_0/0.08),inset_0_1px_0_rgb(255_255_255/0.08)] hover:bg-brand-hover;
+  }
+  .btn-secondary {
+    @apply border border-glass-border bg-glass-strong text-fg shadow-[0_1px_2px_rgb(0_0_0/0.04),var(--glass-highlight)] backdrop-blur-md hover:bg-surface;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-control border border-input bg-glass-strong px-3.5 py-2.5 text-base text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-fg/50 focus-visible:border-brand focus-visible:shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand)_18%,transparent)] sm:text-sm;
+  }
+  /* Keep Chrome's autofill from painting fields blue/yellow, off-theme. */
+  .field:-webkit-autofill,
+  .field:-webkit-autofill:hover,
+  .field:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+    caret-color: var(--text);
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium;
+  }
+  .hint {
+    @apply mt-1.5 block text-xs text-muted-foreground;
+  }
+  .badge {
+    @apply inline-flex items-center rounded-full border border-border bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-muted-foreground;
+  }
+  /* Small uppercase mono label ("eyebrow"), the design system's Label SM. */
+  .eyebrow {
+    @apply font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground;
+  }
+}
+
+/* Frosted glass surface: see-through, blurred, with a bright top edge. */
+@utility glass {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 0 0 1px var(--glass-edge),
+    var(--glass-highlight),
+    var(--card-shadow);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+}
+
+/* Solid surfaces when the system asks for less transparency, and when printing. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--surface);
+    --glass-strong: var(--surface);
+    --glass-border: var(--border);
+  }
+  body::before {
+    display: none;
+  }
+}
+@media print {
+  body::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+}
+
+/* Mascot (components/Mascot.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .mascot-float {
+    animation: mascot-float 3.6s ease-in-out infinite;
+  }
+  .mascot-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mascot-blink 4.8s infinite;
+  }
+  .mascot-wave {
+    transform-origin: 121px 94px;
+    animation: mascot-wave 3.6s ease-in-out infinite;
+  }
+  .mascot-look {
+    animation: mascot-look 2.4s ease-in-out infinite;
+  }
+}
+@keyframes mascot-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes mascot-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes mascot-wave {
+  0%,
+  40%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30% {
+    transform: rotate(12deg);
+  }
+  20% {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes mascot-look {
+  50% {
+    transform: translate(-3px, 3px);
+  }
+}
