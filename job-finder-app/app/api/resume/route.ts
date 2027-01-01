@@ -30,7 +30,7 @@ async function readFile(file: File): Promise<string> {
   throw new Error("Unsupported file type. Use PDF, DOCX or TXT.");
 }
 
-/** POST: reads a resume and returns the search profile. Nothing is stored. */
+/** POST: reads a resume and returns the search profile and the resume's text. Nothing is stored. */
 export async function POST(req: Request) {
   const ai = aiFor(req);
   try {
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
         /* keep the keyword profile; ai.problem tells the browser why */
       }
     }
-    return NextResponse.json({ profile, source, aiError: ai.problem });
+    return NextResponse.json({ profile, source, resume: text.slice(0, 15000), aiError: ai.problem });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Upload failed" }, { status: 400 });
   }

@@ -4,7 +4,11 @@ import { useSyncExternalStore } from "react";
 import type { Job } from "./types";
 
 /** Saved jobs, kept only in this browser. */
-export type SavedJob = Job & { status: "saved" | "applied" };
+export type SavedJob = Job & {
+  status: "saved" | "applied";
+  /** When it was saved (ms). Missing on jobs saved before this was recorded. */
+  savedAt?: number;
+};
 
 const KEY = "job-finder.saved";
 const EMPTY: SavedJob[] = [];
@@ -25,11 +29,22 @@ function read(): SavedJob[] {
   return value;
 }
 
-/** Sets a job's status; null removes it. */
-export function setSaved(job: Job, status: SavedJob["status"] | null) {
-  const rest = read().filter((j) => j.id !== job.id);
-  localStorage.setItem(KEY, JSON.stringify(status ? [{ ...job, status }, ...rest] : rest));
+function write(list: SavedJob[]) {
+  localStorage.setItem(KEY, JSON.stringify(list));
   listeners.forEach((l) => l());
+}
+
+/** Saves a job (newest first) or changes its status in place; null removes it. Returns a function that puts a removed job back. */
+export function setSaved(job: Job, status: SavedJob["status"] | null): () => void {
+  const list = read();
+  const at = list.findIndex((j) => j.id === job.id);
+  const old = list[at];
+  if (!status) write(list.filter((j) => j.id !== job.id));
+  else if (old) write(list.map((j) => (j === old ? { ...old, status } : j)));
+  else write([{ ...job, status, savedAt: Date.now() }, ...list]);
+  return () => {
+    if (old && !read().some((j) => j.id === old.id)) write(read().toSpliced(at, 0, old));
+  };
 }
 
 export function useSaved(): SavedJob[] {

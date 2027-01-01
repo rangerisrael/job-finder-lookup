@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "jobmate": {
+      "command": "node",
+      "args": ["mcp/server.mjs"]
+    }
+  }
+}

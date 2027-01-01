@@ -5,6 +5,35 @@
 3. **Full description** (`app/api/job-details`, `lib/jobDetails.mjs`): when a job is clicked. Kept in memory until the page is reloaded, so each is paid for once.
 4. **Company icon** (`app/api/company-icon`): name → domain (Clearbit suggest) → favicon (Google). Initials if there is no exact match.
 
+## Easy Apply
+
+The button on each job opens a form with an application email (`components/ApplyDialog.tsx`). It shows once a resume has been read.
+
+1. Reads the full description, like opening the job does (same Serper credits, paid once).
+2. Fills in the recruiter's email if the post shows one (`findEmails` in `lib/applyEmail.mjs`). It is never guessed.
+3. The visitor's AI key writes the subject and message from the resume and description (`app/api/apply-email`). Without a key, it is a basic template.
+4. The visitor edits it, then opens it in Gmail, Outlook, Microsoft 365, Yahoo or their email app (`MAILBOXES`), attaches the resume and sends it. The app sends nothing itself.
+
+For sites that can't be read (see Scraping), the visitor can paste the description into the form.
+
+## Saved jobs
+
+`/saved` (`components/SavedJobs.tsx`) lists the jobs saved in this browser (`localStorage`), 10 on a page. It uses the same search and filters as the results, plus All / To apply / Applied. Going there and back keeps the search results (Next.js keeps the page hidden). Easy Apply shows there once a resume has been read in the same visit (`lib/candidate.ts`, in memory only).
+
+## Use it from Claude (MCP)
+
+Claude does the thinking on the person's own Claude plan, so no AI key is needed. The website is separate and still uses the visitor's AI key. The tools are in `mcp/tools.mjs`. None of them sends email or sees jobs saved in the browser.
+
+| | Online | Local |
+|---|---|---|
+| File | `app/api/mcp/route.ts` | `mcp/server.mjs` |
+| For | anyone, once the site is deployed | you, in Claude Code on this computer |
+| Connect | `/connect` shows the address and steps | approve `jobmate` in `/mcp` (set up in `.mcp.json`) |
+| Jobs | free job boards only | free boards, or Google with `SERPER_API_KEY` |
+| Resume | attached in the chat | read from a file |
+
+The online one has no login and stores nothing. It never uses `SERPER_API_KEY`. Claude reaches it from Anthropic's servers, so it needs a public https address; `localhost` works only in Claude Code. Searches are capped for each running server instance, not for each person: those requests share Anthropic's addresses. For a hard limit, add a rule in the host's firewall.
+
 ## Free job boards
 
 Himalayas (one request for each title), Jobicy and RemoteOK (one request each). Remote jobs only, with full descriptions. A job is kept only if it is open to the chosen country and has more than half of the title's words. Answers are reused for 15 minutes. Their terms ask for a link to their page and their name, which each job shows; don't repost their jobs to other job sites.
@@ -44,7 +73,8 @@ LinkedIn, Indeed, Glassdoor, JobStreet and SEEK are never scraped, because their
 - Himalayas: job titles and country. Jobicy: country
 - Serper: job titles, location, and the link of a page being read
 - Clearbit and Google favicons: company names and domains
-- AI provider, only with an AI key: the resume text, then the profile and job previews
+- AI provider, only with an AI key: the resume text, then the profile and job previews. Easy Apply sends the resume text and that job's description
+- The chosen mailbox (Gmail, Outlook, Yahoo), only when its "Open" button is pressed: the email's address, subject and message
 
 ## Checks
 
