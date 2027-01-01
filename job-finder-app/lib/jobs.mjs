@@ -8,7 +8,7 @@ const SERPER_URL = "https://google.serper.dev/search";
 
 /** Countries offered in the app. `boards` are local job sites added to the ATS sites below. */
 export const COUNTRIES = {
-  ph: { name: "Philippines", boards: ["ph.jobstreet.com/job", "onlinejobs.ph/jobseekers/job", "kalibrr.com"] },
+  ph: { name: "Philippines", boards: ["ph.jobstreet.com/job", "onlinejobs.ph/jobseekers/job", "kalibrr.com", "foundit.com.ph"] },
   us: { name: "United States", boards: ["builtin.com/job", "wellfound.com/jobs"] },
   gb: { name: "United Kingdom", boards: ["reed.co.uk/jobs", "totaljobs.com/job"] },
   ca: { name: "Canada", boards: ["jobbank.gc.ca/jobsearch/jobposting"] },

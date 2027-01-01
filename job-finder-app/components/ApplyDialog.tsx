@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Copy, ExternalLink, KeyRound, Loader2, Sparkles } from "lucide-react";
+import { Copy, ExternalLink, KeyRound, Loader2, MessageSquareText, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { NativeSelect } from "@/components/ui/native-select";
 import { describeAIProblem } from "@/lib/aiErrors";
 import { aiHeaders, openAISettings, setAIProblem, useAISettings } from "@/lib/aiSettings";
 import { findEmails, MAILBOXES, templateEmail } from "@/lib/applyEmail.mjs";
+import { askClaude, CLAUDE_URL } from "@/lib/askClaude";
+import { emailPrompt } from "@/lib/claudePrompts.mjs";
 import { setSaved } from "@/lib/saved";
 import { useCloseOnHide } from "@/lib/useCloseOnHide";
 import type { Candidate, Job } from "@/lib/types";
@@ -42,6 +44,7 @@ export function ApplyDialog({ job, candidate, open, onClose, applied, loadDetail
     const last = localStorage.getItem(MAILBOX_KEY) ?? "";
     return last in MAILBOXES ? last : "gmail";
   });
+  const [askedClaude, setAskedClaude] = useState(false);
   const [opened, setOpened] = useState(false);
   const found = findEmails(description);
 
@@ -104,6 +107,11 @@ export function ApplyDialog({ job, candidate, open, onClose, applied, loadDetail
   }
 
   const ready = !busy && /^\S+@\S+\.\S+$/.test(to.trim()) && !!mail.subject.trim() && !!mail.body.trim();
+
+  /** For people without an AI key: their own Claude chat writes it, and they paste the answer back. */
+  async function writeWithClaude() {
+    if (await askClaude(emailPrompt(candidate.resume, job, description))) setAskedClaude(true);
+  }
 
   function openDraft() {
     const url = MAILBOXES[mailbox].url({ ...mail, to });
@@ -176,7 +184,7 @@ export function ApplyDialog({ job, candidate, open, onClose, applied, loadDetail
                 Message
               </label>
               <textarea id={`${id}-body`} rows={12} maxLength={4000} className="field" disabled={!!busy} value={mail.body} onChange={(e) => setMail({ ...mail, body: e.target.value })} />
-              {!hasAI && <span className="hint">This is a basic template. Add an AI key to have it written for this job from your resume.</span>}
+              {!hasAI && <span className="hint">This is a basic template. Use Claude or an AI key to have it written for this job from your resume.</span>}
             </div>
             <details open={!fullText}>
               <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">Job description</summary>
@@ -195,10 +203,29 @@ export function ApplyDialog({ job, candidate, open, onClose, applied, loadDetail
                 }}
               />
             </details>
-            <button type="button" className="btn-secondary" disabled={!!busy} onClick={() => (hasAI ? void write(description) : openAISettings())}>
-              <Sparkles className="size-4" aria-hidden="true" />
-              {hasAI ? "Write again with AI" : "Add AI key"}
-            </button>
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn-secondary" disabled={!!busy} onClick={writeWithClaude}>
+                  <MessageSquareText className="size-4" aria-hidden="true" />
+                  Write with Claude
+                </button>
+                <button type="button" className="btn-secondary" disabled={!!busy} onClick={() => (hasAI ? void write(description) : openAISettings())}>
+                  <Sparkles className="size-4" aria-hidden="true" />
+                  {hasAI ? "Write again with AI" : "Add AI key"}
+                </button>
+              </div>
+              {askedClaude ? (
+                <p role="status" className="rounded-control bg-brand-soft p-3 text-sm">
+                  Copied. Paste it into{" "}
+                  <a href={CLAUDE_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-brand underline underline-offset-2">
+                    Claude
+                  </a>{" "}
+                  and send it. Then copy the answer and paste it over the message above.
+                </p>
+              ) : (
+                <p className="hint">Write with Claude needs no key. It copies your resume and this job, then opens Claude for you to paste them.</p>
+              )}
+            </div>
           </>
         )}
 
