@@ -4,7 +4,7 @@
 //   3. Sites whose terms forbid scraping: not fetched; the user opens those in the browser.
 import { SerperError } from "./jobs.mjs";
 
-const NO_SCRAPE = /(^|\.)(linkedin|indeed|glassdoor|jobstreet|jobsdb|seek)\.(com|co|net)(\.[a-z]{2})?$/i;
+const NO_SCRAPE = /(^|\.)(linkedin|indeed|glassdoor|jobstreet|jobsdb|seek|foundit)\.(com|in|co|net)(\.[a-z]{2})?$/i;
 const MAX_CHARS = 20_000;
 
 /** @param {string} url */

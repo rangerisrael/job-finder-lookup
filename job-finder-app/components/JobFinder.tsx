@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FileUp, Loader2, Plug, Search } from "lucide-react";
 import { FilterBar, FilterPanel } from "@/components/JobFilters";
+import { FindWithClaude } from "@/components/FindWithClaude";
 import { JobCard } from "@/components/JobCard";
 import { Mascot, type MascotPose } from "@/components/Mascot";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -111,6 +112,14 @@ export default function JobFinder() {
   const applied = new Set(saved.filter((s) => s.status === "applied").map((s) => s.id));
   const { shown, groups } = filterJobs(jobs, filters, applied);
   const where = prefs.remote ? "Remote" : [prefs.city, COUNTRIES[prefs.country as keyof typeof COUNTRIES].name].filter(Boolean).join(", ");
+  const claudeSearch = {
+    titles: split(titles),
+    country: COUNTRIES[prefs.country as keyof typeof COUNTRIES].name,
+    city: prefs.remote ? "" : prefs.city,
+    remote: prefs.remote,
+    days: prefs.days,
+    resume: (profile && resume) || (file || text.trim().length < 50 ? "" : text.trim().slice(0, 15_000)),
+  };
   const pose: MascotPose = busy ? "search" : error || (result && !jobs.length) ? "oops" : result ? "cheer" : "wave";
   const speech =
     busy === "reading"
@@ -308,13 +317,21 @@ export default function JobFinder() {
         )}
 
         {!result && (
-          <div className="card flex items-center justify-between gap-4 max-sm:p-4!">
-            <p className="text-sm">Do you use Claude? Search jobs and write application emails in your Claude chat, with no AI key.</p>
-            <Link href="/connect" className="btn-secondary shrink-0 max-sm:px-4!">
-              <Plug className="size-4" aria-hidden="true" />
-              Connect
-            </Link>
-          </div>
+          <section aria-labelledby="claude-title" className="card flex flex-col gap-4 max-sm:p-4! sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 id="claude-title" className="font-semibold">
+                Do you use Claude?
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">Find jobs and write emails in your own Claude chat, with no search key or AI key. Connect JobMate to Claude once, then press Find jobs.</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <FindWithClaude search={claudeSearch} />
+              <Link href="/connect" className="btn-secondary max-sm:px-4!">
+                <Plug className="size-4" aria-hidden="true" />
+                Connect
+              </Link>
+            </div>
+          </section>
         )}
 
         {/* Filters | jobs | your search. Below xl the right column's cards move above and below the jobs. */}
@@ -331,6 +348,7 @@ export default function JobFinder() {
                 <h2 id="results-title" ref={resultsRef} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold outline-none">
                   {activeCount(filters) ? `${shown.length} of ${jobs.length} jobs` : `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} found`}
                 </h2>
+                <FindWithClaude search={claudeSearch} label="Find more with Claude" />
               </div>
               {jobs.length > 0 && <FilterBar filters={filters} onChange={setFilters} groups={groups} hasApplied={applied.size > 0} shown={shown.length} />}
               {!shown.length && (

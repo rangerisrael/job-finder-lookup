@@ -11,7 +11,7 @@ The button on each job opens a form with an application email (`components/Apply
 
 1. Reads the full description, like opening the job does (same Serper credits, paid once).
 2. Fills in the recruiter's email if the post shows one (`findEmails` in `lib/applyEmail.mjs`). It is never guessed.
-3. The visitor's AI key writes the subject and message from the resume and description (`app/api/apply-email`). Without a key, it is a basic template.
+3. The visitor's AI key writes the subject and message from the resume and description (`app/api/apply-email`). Without a key, it is a basic template, or "Write with Claude" copies the resume and job as a message (`lib/claudePrompts.mjs`) to paste into the visitor's own Claude chat.
 4. The visitor edits it, then opens it in Gmail, Outlook, Microsoft 365, Yahoo or their email app (`MAILBOXES`), attaches the resume and sends it. The app sends nothing itself.
 
 For sites that can't be read (see Scraping), the visitor can paste the description into the form.
@@ -31,6 +31,8 @@ Claude does the thinking on the person's own Claude plan, so no AI key is needed
 | Connect | `/connect` shows the address and steps | approve `jobmate` in `/mcp` (set up in `.mcp.json`) |
 | Jobs | free job boards only | free boards, or Google with `SERPER_API_KEY` |
 | Resume | attached in the chat | read from a file |
+
+"Find jobs with Claude" on the website copies the search and resume as a message (`lib/claudePrompts.mjs`) and opens Claude. The website can't tell whether the visitor has connected JobMate, so the message tells Claude to point them to `/connect` if not.
 
 The online one has no login and stores nothing. It never uses `SERPER_API_KEY`. Claude reaches it from Anthropic's servers, so it needs a public https address; `localhost` works only in Claude Code. Searches are capped for each running server instance, not for each person: those requests share Anthropic's addresses. For a hard limit, add a rule in the host's firewall.
 
@@ -61,7 +63,7 @@ Title 50, skills 30, location 10, freshness 10. Minus 20 for the wrong level, mi
 
 ## Scraping
 
-LinkedIn, Indeed, Glassdoor, JobStreet and SEEK are never scraped, because their terms forbid it. The app links to them instead. The list is `NO_SCRAPE` in `lib/jobDetails.mjs`. Check a site's terms before adding heavy use of it.
+LinkedIn, Indeed, Glassdoor, JobStreet and SEEK are never scraped, because their terms forbid it. foundit isn't either: its site refuses automated requests. The app links to them instead. The list is `NO_SCRAPE` in `lib/jobDetails.mjs`. Check a site's terms before adding heavy use of it.
 
 ## Keys
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { canReadDetails, htmlToText, readJob } from "../lib/jobDetails.mjs";
 
 test("sites that forbid scraping are never fetched", async () => {
-  for (const u of ["https://ph.linkedin.com/jobs/view/1", "https://ph.indeed.com/viewjob?jk=1", "https://ph.jobstreet.com/job/1", "https://www.seek.com.au/job/1", "file:///etc/passwd", "nope"]) assert.equal(canReadDetails(u), false, u);
+  for (const u of ["https://ph.linkedin.com/jobs/view/1", "https://ph.indeed.com/viewjob?jk=1", "https://ph.jobstreet.com/job/1", "https://www.seek.com.au/job/1", "https://www.foundit.com.ph/job/1", "https://www.foundit.in/job/1", "file:///etc/passwd", "nope"]) assert.equal(canReadDetails(u), false, u);
   let calls = 0;
   await assert.rejects(readJob("https://www.linkedin.com/jobs/view/1", { key: "k", fetchImpl: async () => calls++ }));
   assert.equal(calls, 0);
