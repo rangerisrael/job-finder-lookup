@@ -8,6 +8,13 @@ export interface Profile {
   summary: string;
 }
 
+/** Who is applying, for Easy Apply. Kept in memory only. */
+export interface Candidate {
+  profile: Profile;
+  /** The resume's text. */
+  resume: string;
+}
+
 export interface SearchPrefs {
   country: string;
   city: string;
@@ -60,5 +67,6 @@ export interface JobFilters {
   hideApplied: boolean;
   /** Group id → chosen values. */
   picked: Record<string, string[]>;
-  sort: "match" | "newest" | "company";
+  /** "saved" keeps the order given: most recently saved first. */
+  sort: "match" | "newest" | "company" | "saved";
 }

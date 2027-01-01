@@ -51,7 +51,7 @@ export function facets(job) {
 export const showsSalary = (job) => !!job.salary || /(?:[₱$£€₹]|\b(?:php|usd|sgd|aud|cad|gbp|aed|inr)\b)\s?\d/i.test(job.snippet);
 
 const inText = (job, q) => {
-  const hay = `${job.title} ${job.company} ${job.place} ${job.snippet}`.toLowerCase();
+  const hay = `${job.title} ${job.company} ${job.place} ${job.snippet} ${job.matchedSkills.join(" ")}`.toLowerCase();
   // Every word must appear; a word starting with "-" must not.
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => (w.length > 1 && w[0] === "-" ? !hay.includes(w.slice(1)) : hay.includes(w) || hasTerm(hay, w)));
 };
@@ -79,7 +79,7 @@ export function filterJobs(jobs, f, applied = new Set()) {
   const age = (j) => j.ageDays ?? Infinity;
   if (f.sort === "newest") shown.sort((a, b) => (age(a) === age(b) ? b.score - a.score : age(a) - age(b)));
   else if (f.sort === "company") shown.sort((a, b) => (!a.company ? 1 : 0) - (!b.company ? 1 : 0) || a.company.localeCompare(b.company));
-  else shown.sort((a, b) => b.score - a.score);
+  else if (f.sort !== "saved") shown.sort((a, b) => b.score - a.score);
 
   const groups = GROUPS.map(({ id, label, options }) => {
     const present = new Set(withFacets.flatMap(({ fc }) => fc[id]));

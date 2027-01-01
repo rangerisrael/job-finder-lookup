@@ -1,21 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BriefcaseBusiness, FileUp, KeyRound, Loader2, Mic, Search } from "lucide-react";
-import { AISettingsButton } from "@/components/AISettings";
+import Link from "next/link";
+import { FileUp, Loader2, Plug, Search } from "lucide-react";
 import { FilterBar, FilterPanel } from "@/components/JobFilters";
 import { JobCard } from "@/components/JobCard";
 import { Mascot, type MascotPose } from "@/components/Mascot";
-import { SearchKeyDialog } from "@/components/SearchKeyDialog";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { NativeSelect } from "@/components/ui/native-select";
 import { aiHeaders } from "@/lib/aiSettings";
+import { setCandidate } from "@/lib/candidate";
 import { activeCount, filterJobs, NO_FILTERS } from "@/lib/filters.mjs";
 import { COUNTRIES } from "@/lib/jobs.mjs";
-import { MOCKMATE_URL } from "@/lib/mockmate.mjs";
 import { reportAI } from "@/lib/notify";
 import { useSaved } from "@/lib/saved";
-import { searchKeyHeader, useSearchKey } from "@/lib/searchKey";
+import { openSearchKey, searchKeyHeader, useSearchKey, useServerKey } from "@/lib/searchKey";
 import type { JobFilters, Profile, SearchPrefs, SearchResult, SearchSource } from "@/lib/types";
 
 const split = (s: string) =>
@@ -23,7 +21,6 @@ const split = (s: string) =>
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-const noop = () => {};
 
 const SOURCES: Record<SearchSource, { name: string; note: string }> = {
   all: { name: "Google and free job boards", note: "The most jobs. Uses up to 9 Serper credits." },
@@ -36,6 +33,7 @@ export default function JobFinder() {
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [resume, setResume] = useState("");
   // Comma-separated while editing, so typing a comma works.
   const [titles, setTitles] = useState("");
   const [skills, setSkills] = useState("");
@@ -44,20 +42,14 @@ export default function JobFinder() {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<"" | "reading" | "searching">("");
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"results" | "saved">("results");
-  const [keyDialog, setKeyDialog] = useState(false);
-  const [serverKey, setServerKey] = useState<boolean | null>(null);
+  const serverKey = useServerKey();
   const ownKey = useSearchKey();
   const saved = useSaved();
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const needsKey = serverKey === false && !ownKey && prefs.source !== "free";
 
-  useEffect(() => {
-    fetch("/api/jobs")
-      .then((r) => r.json())
-      .then((d: { serverKey: boolean }) => setServerKey(d.serverKey))
-      .catch(noop);
-  }, []);
+  // Easy Apply on the saved jobs page uses the same resume.
+  useEffect(() => setCandidate(profile && resume ? { profile, resume } : null), [profile, resume]);
 
   async function search(titleList: string[], skillList: string[], years: number | null) {
     setBusy("searching");
@@ -70,13 +62,12 @@ export default function JobFinder() {
       });
       const d = await res.json();
       if (!res.ok) {
-        if (d.kind === "no_key" || d.kind === "invalid_key") setKeyDialog(true);
+        if (d.kind === "no_key" || d.kind === "invalid_key") openSearchKey();
         throw new Error(d.error);
       }
       reportAI(d.aiError);
       setResult(d);
       setFilters(NO_FILTERS); // old choices may not exist in the new results
-      setTab("results");
       setEditing(false);
       requestAnimationFrame(() => resultsRef.current?.focus());
     } catch (e) {
@@ -101,6 +92,7 @@ export default function JobFinder() {
       reportAI(d.aiError);
       const p = d.profile as Profile;
       setProfile(p);
+      setResume(d.resume);
       setTitles(p.titles.join(", "));
       setSkills(p.skills.join(", "));
       if (!p.titles.length) throw new Error("No job title was found in your resume. Type the job you want below, then press Search.");
@@ -115,9 +107,10 @@ export default function JobFinder() {
   const jobs = result?.jobs.filter((j) => j.kind !== "listing") ?? [];
   const listings = result?.jobs.filter((j) => j.kind === "listing") ?? [];
   const skillList = split(skills);
+  const candidate = profile && resume ? { profile, resume } : null;
   const applied = new Set(saved.filter((s) => s.status === "applied").map((s) => s.id));
   const { shown, groups } = filterJobs(jobs, filters, applied);
-  const showResults = !!result && tab === "results";
+  const where = prefs.remote ? "Remote" : [prefs.city, COUNTRIES[prefs.country as keyof typeof COUNTRIES].name].filter(Boolean).join(", ");
   const pose: MascotPose = busy ? "search" : error || (result && !jobs.length) ? "oops" : result ? "cheer" : "wave";
   const speech =
     busy === "reading"
@@ -248,26 +241,7 @@ export default function JobFinder() {
 
   return (
     <>
-      <header className={`mx-auto flex w-full ${result ? "max-w-[90rem]" : "max-w-4xl"} items-center justify-between gap-3 px-4 py-4 sm:px-6`}>
-        <p className="flex items-center gap-2 font-display text-lg font-semibold">
-          <BriefcaseBusiness className="size-6 text-brand" aria-hidden="true" />
-          JobMate
-        </p>
-        <div className="flex gap-2">
-          <a href={MOCKMATE_URL} target="_blank" rel="noopener" className="btn-secondary min-w-11 px-3!" title="Practice interviews in MockMate">
-            <Mic className="size-4" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">MockMate</span>
-          </a>
-          <button type="button" className="btn-secondary min-w-11 px-3!" onClick={() => setKeyDialog(true)}>
-            <KeyRound className="size-4" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Search key</span>
-          </button>
-          <AISettingsButton />
-          <ThemeToggle />
-        </div>
-      </header>
-
-      <main id="main" className={`mx-auto w-full ${result ? "max-w-[90rem]" : "max-w-4xl"} flex-1 space-y-6 px-4 pt-4 pb-16 sm:px-6`}>
+      <div className={`mx-auto w-full ${result ? "max-w-[90rem]" : "max-w-4xl"} flex-1 space-y-4 px-4 pt-4 pb-[max(4rem,env(safe-area-inset-bottom))] sm:space-y-6 sm:px-6`}>
         {result ? (
           <h1 className="sr-only">Jobs that fit your resume</h1>
         ) : (
@@ -283,9 +257,9 @@ export default function JobFinder() {
         )}
 
         {needsKey && (
-          <div className="card flex flex-wrap items-center justify-between gap-3">
+          <div className="card flex items-center justify-between gap-4 max-sm:p-4!">
             <p className="text-sm">Add a Serper key to include jobs from Google. Without it, you only get remote jobs from the free boards.</p>
-            <button type="button" className="btn-secondary" onClick={() => setKeyDialog(true)}>
+            <button type="button" className="btn-secondary shrink-0 max-sm:px-4!" onClick={() => openSearchKey()}>
               Add key
             </button>
           </div>
@@ -320,7 +294,7 @@ export default function JobFinder() {
             </button>
             <p className="text-xs text-muted-foreground">
               Your resume is not stored. Only the job titles and location are sent to Google search and the job boards. If you add an AI key, the resume text goes to that AI
-              provider.
+              provider, for the search and for Easy Apply emails.
             </p>
           </form>
         ) : (
@@ -333,45 +307,33 @@ export default function JobFinder() {
           </p>
         )}
 
-        {!result && saved.length > 0 && (
-          <section aria-labelledby="saved-title" className="card">
-            <h2 id="saved-title" className="text-lg font-semibold">
-              Saved jobs
-            </h2>
-            <ul className="divide-y divide-border">
-              {saved.map((j) => (
-                <JobCard key={j.id} job={j} skills={skillList} status={j.status} />
-              ))}
-            </ul>
-          </section>
+        {!result && (
+          <div className="card flex items-center justify-between gap-4 max-sm:p-4!">
+            <p className="text-sm">Do you use Claude? Search jobs and write application emails in your Claude chat, with no AI key.</p>
+            <Link href="/connect" className="btn-secondary shrink-0 max-sm:px-4!">
+              <Plug className="size-4" aria-hidden="true" />
+              Connect
+            </Link>
+          </div>
         )}
 
         {/* Filters | jobs | your search. Below xl the right column's cards move above and below the jobs. */}
         {result && (
-          <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]">
-            {showResults && jobs.length > 0 ? (
+          <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]">
+            {jobs.length > 0 ? (
               <FilterPanel filters={filters} onChange={setFilters} groups={groups} hasApplied={applied.size > 0} />
             ) : (
               <div className="hidden lg:block" />
             )}
 
-            <section aria-labelledby="results-title" className="card space-y-4">
+            <section aria-labelledby="results-title" className="@container space-y-4 min-[608px]:glass min-[608px]:rounded-card min-[608px]:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="results-title" ref={resultsRef} tabIndex={-1} className="scroll-mt-6 text-xl font-semibold outline-none">
-                  {!showResults
-                    ? `${saved.length} saved`
-                    : activeCount(filters)
-                      ? `${shown.length} of ${jobs.length} jobs`
-                      : `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} found`}
+                <h2 id="results-title" ref={resultsRef} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold outline-none">
+                  {activeCount(filters) ? `${shown.length} of ${jobs.length} jobs` : `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} found`}
                 </h2>
-                {(saved.length > 0 || !showResults) && (
-                  <button type="button" className="btn-secondary" onClick={() => setTab(showResults ? "saved" : "results")}>
-                    {showResults ? `Saved jobs (${saved.length})` : "Back to results"}
-                  </button>
-                )}
               </div>
-              {showResults && jobs.length > 0 && <FilterBar filters={filters} onChange={setFilters} />}
-              {showResults && !shown.length && (
+              {jobs.length > 0 && <FilterBar filters={filters} onChange={setFilters} groups={groups} hasApplied={applied.size > 0} shown={shown.length} />}
+              {!shown.length && (
                 <div className="flex flex-wrap items-center gap-4 py-6">
                   <Mascot pose="oops" className="size-20" />
                   <p className="text-sm">
@@ -384,22 +346,29 @@ export default function JobFinder() {
                   )}
                 </div>
               )}
-              <ul className="divide-y divide-border">
-                {(showResults ? shown : saved).map((j) => (
-                  <JobCard key={j.id} job={j} skills={skillList} status={statusOf(j.id)} />
+              <ul className="divide-border @max-xl:space-y-4 @xl:divide-y">
+                {shown.map((j) => (
+                  <JobCard key={j.id} job={j} skills={skillList} candidate={candidate} status={statusOf(j.id)} />
                 ))}
               </ul>
             </section>
 
             <div className="contents xl:sticky xl:top-4 xl:block xl:max-h-[calc(100dvh-2rem)] xl:space-y-5 xl:overflow-y-auto xl:rounded-card">
-              <section aria-labelledby="search-title" className="card space-y-4 max-xl:order-first lg:max-xl:col-span-2 xl:p-5!">
+              <section aria-labelledby="search-title" className="card space-y-4 max-xl:order-first max-sm:p-4! lg:max-xl:col-span-2 xl:p-5!">
                 <div className="flex items-center gap-3">
-                  <Mascot pose={pose} className="size-16" />
-                  <p role="status" className="text-sm font-medium">
-                    {speech}
-                  </p>
+                  <Mascot pose={pose} className="size-12 shrink-0 xl:size-16" />
+                  <div className="min-w-0 flex-1">
+                    <p role="status" className="text-sm font-medium">
+                      {speech}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground xl:hidden">{[titles, where].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <button type="button" className="btn-secondary shrink-0 px-4! xl:hidden!" onClick={() => setEditing(!editing)} aria-expanded={editing}>
+                    {editing ? "Close" : "Edit"}
+                    <span className="sr-only"> your search</span>
+                  </button>
                 </div>
-                <div className="flex items-center justify-between gap-3">
+                <div className="hidden items-center justify-between gap-3 xl:flex">
                   <h2 id="search-title" className="font-semibold">
                     Your search
                   </h2>
@@ -408,14 +377,18 @@ export default function JobFinder() {
                   </button>
                 </div>
                 {editing ? (
-                  searchForm
-                ) : (
                   <>
+                    {searchForm}
+                    <div className="xl:hidden">{restart}</div>
+                  </>
+                ) : (
+                  // Below xl the line under the mascot sums this up, so the jobs start higher.
+                  <div className="hidden space-y-4 xl:block">
                     <dl className="space-y-2 text-sm">
                       {[
                         ["Job titles", titles],
                         ["Search in", SOURCES[prefs.source].name],
-                        ["Location", prefs.remote ? "Remote" : [prefs.city, COUNTRIES[prefs.country as keyof typeof COUNTRIES].name].filter(Boolean).join(", ")],
+                        ["Location", where],
                         ["Experience", profile?.yearsExperience == null ? "Not set" : `${profile.yearsExperience} years`],
                         ["Skills", `${skillList.length} from your resume`],
                       ].map(([k, v]) => (
@@ -426,9 +399,9 @@ export default function JobFinder() {
                       ))}
                     </dl>
                     {restart}
-                  </>
+                  </div>
                 )}
-                <p className="text-xs text-muted-foreground">
+                <p className={`text-xs text-muted-foreground ${editing ? "" : "max-xl:hidden"}`}>
                   {result.rankedBy === "ai" ? "Ranked by AI" : "Ranked by keywords"}. Google results are scored from a short preview, so check the full post before you apply.{" "}
                   {result.creditsUsed} Serper credits used.
                 </p>
@@ -459,8 +432,7 @@ export default function JobFinder() {
             </div>
           </div>
         )}
-      </main>
-      {keyDialog && <SearchKeyDialog onClose={() => setKeyDialog(false)} />}
+      </div>
     </>
   );
 }

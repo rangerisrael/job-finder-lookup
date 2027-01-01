@@ -128,7 +128,7 @@ function AISettingsDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="ai-title"
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100%-2rem,32rem)] overflow-y-auto overscroll-contain rounded-card border border-border bg-surface p-0 text-fg shadow-card backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100%-2rem,32rem)] overflow-y-auto overscroll-contain rounded-card glass-sheet p-0 text-fg backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       <form
         method="dialog"

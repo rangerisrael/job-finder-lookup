@@ -266,7 +266,7 @@
     @apply bg-brand text-on-brand shadow-[0_1px_2px_rgb(0_0_0/0.08),inset_0_1px_0_rgb(255_255_255/0.08)] hover:bg-brand-hover;
   }
   .btn-secondary {
-    @apply border border-glass-border bg-glass-strong text-fg shadow-[0_1px_2px_rgb(0_0_0/0.04),var(--glass-highlight)] backdrop-blur-md hover:bg-surface;
+    @apply border border-border bg-glass-strong text-fg shadow-[0_1px_2px_rgb(0_0_0/0.04),var(--glass-highlight)] backdrop-blur-md hover:bg-surface;
   }
   .field {
     @apply min-h-11 w-full rounded-control border border-input bg-glass-strong px-3.5 py-2.5 text-base text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-fg/50 focus-visible:border-brand focus-visible:shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand)_18%,transparent)] sm:text-sm;
@@ -304,6 +304,25 @@
     var(--card-shadow);
   backdrop-filter: blur(20px) saturate(1.5);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
+}
+
+/* The same look without the blur, for long lists of cards: dozens of blurred layers make phones scroll badly. */
+@utility glass-flat {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 0 0 1px var(--glass-edge),
+    var(--glass-highlight),
+    var(--card-shadow);
+}
+
+/* Dialogs and bottom sheets: nearly solid, so text stays readable over any page. */
+@utility glass-sheet {
+  background-color: color-mix(in oklab, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-highlight), var(--card-shadow);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
 }
 
 /* Solid surfaces when the system asks for less transparency, and when printing. */

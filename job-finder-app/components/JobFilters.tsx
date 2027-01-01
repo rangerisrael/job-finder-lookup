@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { NativeSelect } from "@/components/ui/native-select";
 import { activeCount, NO_FILTERS, optionLabel } from "@/lib/filters.mjs";
+import { useCloseOnHide } from "@/lib/useCloseOnHide";
 import type { JobFilters as Filters } from "@/lib/types";
 
 type Group = { id: string; label: string; options: { value: string; label: string; count: number }[] };
@@ -54,63 +55,110 @@ function FilterGroup({ group, filters, onChange }: { group: Group; filters: Filt
   );
 }
 
-/** The filter panel: a sidebar on wide screens, folded behind a button on small ones. */
-export function FilterPanel({ filters, onChange, groups, hasApplied }: Props) {
-  const [open, setOpen] = useState(false);
-  const n = activeCount(filters);
+function FilterFields({ filters, onChange, groups, hasApplied }: Props) {
+  const id = useId();
   return (
-    <aside aria-label="Filter jobs" className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:rounded-card">
-      <button type="button" className="btn-secondary w-full lg:hidden!" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="filter-panel">
-        <SlidersHorizontal className="size-4" aria-hidden="true" />
-        {open ? "Hide filters" : n ? `Filters (${n})` : "Filters"}
-      </button>
-      <div id="filter-panel" className={`card space-y-4 max-lg:mt-3 lg:block lg:p-5! ${open ? "" : "hidden"}`}>
+    <>
+      <div>
+        <label htmlFor={`${id}-age`} className="label">
+          Date posted
+        </label>
+        <NativeSelect id={`${id}-age`} value={filters.maxAge} onChange={(e) => onChange({ ...filters, maxAge: Number(e.target.value) })}>
+          {AGES.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+      <div>
+        <label htmlFor={`${id}-score`} className="label">
+          Match score
+        </label>
+        <NativeSelect id={`${id}-score`} value={filters.minScore} onChange={(e) => onChange({ ...filters, minScore: Number(e.target.value) })}>
+          {SCORES.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+      <div>
+        <Check label="Salary shown" checked={filters.salary} onChange={() => onChange({ ...filters, salary: !filters.salary })} />
+        {(hasApplied || filters.hideApplied) && <Check label="Hide jobs I applied to" checked={filters.hideApplied} onChange={() => onChange({ ...filters, hideApplied: !filters.hideApplied })} />}
+      </div>
+      {groups.map((g) => (
+        <FilterGroup key={g.id} group={g} filters={filters} onChange={onChange} />
+      ))}
+    </>
+  );
+}
+
+function ClearAll({ filters, onChange }: Pick<Props, "filters" | "onChange">) {
+  if (!activeCount(filters)) return null;
+  return (
+    <button type="button" className="min-h-11 text-sm font-medium text-brand hover:underline lg:min-h-8" onClick={() => onChange({ ...NO_FILTERS, sort: filters.sort })}>
+      Clear all
+    </button>
+  );
+}
+
+/** The filters as a sidebar, on wide screens only. Smaller ones open FilterSheet from FilterBar. */
+export function FilterPanel(props: Props) {
+  return (
+    <aside aria-label="Filter jobs" className="hidden lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:rounded-card">
+      <div className="card space-y-4 p-5!">
         <div className="flex min-h-8 items-center justify-between">
           <h3 className="font-semibold">Filters</h3>
-          {n > 0 && (
-            <button type="button" className="text-sm font-medium text-brand hover:underline" onClick={() => onChange({ ...NO_FILTERS, sort: filters.sort })}>
-              Clear all
-            </button>
-          )}
+          <ClearAll {...props} />
         </div>
-        <div>
-          <label htmlFor="f-age" className="label">
-            Date posted
-          </label>
-          <NativeSelect id="f-age" value={filters.maxAge} onChange={(e) => onChange({ ...filters, maxAge: Number(e.target.value) })}>
-            {AGES.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-        <div>
-          <label htmlFor="f-score" className="label">
-            Match score
-          </label>
-          <NativeSelect id="f-score" value={filters.minScore} onChange={(e) => onChange({ ...filters, minScore: Number(e.target.value) })}>
-            {SCORES.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-        <div>
-          <Check label="Salary shown" checked={filters.salary} onChange={() => onChange({ ...filters, salary: !filters.salary })} />
-          {(hasApplied || filters.hideApplied) && <Check label="Hide jobs I applied to" checked={filters.hideApplied} onChange={() => onChange({ ...filters, hideApplied: !filters.hideApplied })} />}
-        </div>
-        {groups.map((g) => (
-          <FilterGroup key={g.id} group={g} filters={filters} onChange={onChange} />
-        ))}
+        <FilterFields {...props} />
       </div>
     </aside>
   );
 }
 
+/** The filters as a sheet that slides up from the bottom, for phones and tablets. */
+function FilterSheet({ shown, onClose, ...props }: Props & { shown: number; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  useCloseOnHide(ref);
+  return (
+    <dialog
+      ref={ref}
+      onClose={() => !ref.current?.open && onClose()}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+      aria-labelledby="filter-sheet-title"
+      className="glass-sheet mx-auto mt-auto mb-0 w-full max-w-2xl animate-in rounded-t-card rounded-b-none p-0 text-fg duration-200 slide-in-from-bottom-8 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+    >
+      <div className="flex max-h-[85dvh] flex-col">
+        <div className="flex min-h-14 items-center justify-between gap-3 border-b border-border px-5">
+          <h2 id="filter-sheet-title" className="text-lg font-semibold">
+            Filters
+          </h2>
+          <ClearAll {...props} />
+        </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+          <FilterFields {...props} />
+        </div>
+        <div className="border-t border-border px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <button type="button" className="btn-primary w-full" onClick={() => ref.current?.close()}>
+            Show {shown} {shown === 1 ? "job" : "jobs"}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 /** Text search and sort order, plus a removable chip for each filter that is on. */
-export function FilterBar({ filters, onChange }: Pick<Props, "filters" | "onChange">) {
+export function FilterBar({ shown, placeholder = "Search in these jobs, e.g. react -senior", savedOrder, ...props }: Props & { shown: number; placeholder?: string; savedOrder?: boolean }) {
+  const { filters, onChange } = props;
+  const [sheet, setSheet] = useState(false);
+  const n = activeCount(filters);
   const chips: { key: string; label: string; next: Filters }[] = [
     ...(filters.maxAge ? [{ key: "age", label: AGES.find(([v]) => v === filters.maxAge)?.[1] ?? "", next: { ...filters, maxAge: 0 } }] : []),
     ...(filters.minScore ? [{ key: "score", label: `Match ${filters.minScore}+`, next: { ...filters, minScore: 0 } }] : []),
@@ -120,20 +168,25 @@ export function FilterBar({ filters, onChange }: Pick<Props, "filters" | "onChan
   ];
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+        <div className="relative col-span-2 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
             type="search"
             aria-label="Search in these jobs"
-            placeholder="Search in these jobs, e.g. react -senior"
-            className="field pl-10!"
+            placeholder={placeholder}
+            className="field pl-10! text-ellipsis"
             value={filters.text}
             onChange={(e) => onChange({ ...filters, text: e.target.value })}
           />
         </div>
+        <button type="button" className="btn-secondary lg:hidden!" onClick={() => setSheet(true)} aria-haspopup="dialog">
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+          {n ? `Filters (${n})` : "Filters"}
+        </button>
         <NativeSelect aria-label="Sort by" wrapperClassName="sm:w-48" value={filters.sort} onChange={(e) => onChange({ ...filters, sort: e.target.value as Filters["sort"] })}>
-          <option value="match">Best match first</option>
+          {savedOrder && <option value="saved">Recently saved</option>}
+          <option value="match">Best match</option>
           <option value="newest">Newest first</option>
           <option value="company">Company A to Z</option>
         </NativeSelect>
@@ -155,6 +208,7 @@ export function FilterBar({ filters, onChange }: Pick<Props, "filters" | "onChan
           ))}
         </ul>
       )}
+      {sheet && <FilterSheet {...props} shown={shown} onClose={() => setSheet(false)} />}
     </div>
   );
 }

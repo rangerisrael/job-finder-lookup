@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, Space_Grotesk, Space_Mono } from "next/font/google";
+import { AppHeader } from "@/components/AppHeader";
 import Providers from "@/components/Providers";
 import { ThemedToaster } from "@/components/ThemeToggle";
 import { THEME_SCRIPT } from "@/lib/themeScript";
@@ -57,7 +58,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <Providers>{children}</Providers>
+        <Providers>
+          <AppHeader />
+          <main id="main" className="flex flex-1 flex-col">
+            {children}
+          </main>
+        </Providers>
         {/* Toasts bottom-right (never over the header or step indicator), in the page's theme. */}
         <ThemedToaster />
       </body>

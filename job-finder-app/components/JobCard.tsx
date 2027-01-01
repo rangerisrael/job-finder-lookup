@@ -1,24 +1,42 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Bookmark, BookmarkCheck, ChevronDown, ExternalLink, Loader2, Mic } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Bookmark, BookmarkCheck, ChevronDown, ExternalLink, Loader2, Mail, Mic } from "lucide-react";
+import { toast } from "sonner";
+import { ApplyDialog } from "@/components/ApplyDialog";
 import { CompanyIcon } from "@/components/CompanyIcon";
 import { canReadDetails } from "@/lib/jobDetails.mjs";
 import { practiceUrl } from "@/lib/mockmate.mjs";
 import { setSaved, type SavedJob } from "@/lib/saved";
 import { searchKeyHeader } from "@/lib/searchKey";
-import type { Job } from "@/lib/types";
+import type { Candidate, Job } from "@/lib/types";
 
 type Details = { text: string; via: string; creditsUsed: number; matchedSkills: string[] };
 
 /** Descriptions read since the page loaded, so filtering or reopening a job never pays for one twice. */
 const cache = new Map<string, Details>();
 
-export function JobCard({ job, skills, status }: { job: Job; skills: string[]; status?: SavedJob["status"] }) {
+/** Skills shown on a compact card until the job is opened. */
+const COMPACT_SKILLS = 5;
+
+interface Props {
+  job: Job;
+  skills: string[];
+  /** Null until a resume is read; Easy Apply needs one. */
+  candidate: Candidate | null;
+  status?: SavedJob["status"];
+  /** Leaves out the preview until the job is opened, to keep long lists short. */
+  brief?: boolean;
+}
+
+export function JobCard({ job, skills, candidate, status, brief }: Props) {
   const [details, setDetails] = useState<Details | null>(() =>
     job.description ? { text: job.description, via: "job board", creditsUsed: 0, matchedSkills: job.matchedSkills } : (cache.get(job.url) ?? null),
   );
   const [open, setOpen] = useState(false);
+  /** Easy Apply: not used yet, open, or closed with its draft kept. */
+  const [apply, setApply] = useState<"" | "open" | "closed">("");
+  const pending = useRef<Promise<Details | null> | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const tone = job.score >= 70 ? "text-success" : job.score >= 45 ? "text-warning" : "text-muted-foreground";
@@ -26,11 +44,15 @@ export function JobCard({ job, skills, status }: { job: Job; skills: string[]; s
 
   const readable = !!job.description || canReadDetails(job.url);
   const panelId = useId();
+  const facts = [job.place, job.salary, job.source, job.date].filter(Boolean).join(" · ");
 
-  /** Opens or closes the job. The first time, reads its full description where the site allows it. */
-  async function toggle() {
-    setOpen(!open);
-    if (open || details || loading || !readable) return;
+  /** The full description, where the site allows reading it. Opening the job and Easy Apply share one request. */
+  function loadDetails(): Promise<Details | null> {
+    if (details || !readable) return Promise.resolve(details);
+    return (pending.current ??= fetchDetails().finally(() => (pending.current = null)));
+  }
+
+  async function fetchDetails(): Promise<Details | null> {
     setLoading(true);
     setError("");
     try {
@@ -43,18 +65,31 @@ export function JobCard({ job, skills, status }: { job: Job; skills: string[]; s
       if (!res.ok) throw new Error(d.error);
       cache.set(job.url, d);
       setDetails(d);
+      return d;
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "Could not read the job.");
+      return null;
     } finally {
       setLoading(false);
     }
   }
 
+  function toggleSaved() {
+    const undo = setSaved(job, status ? null : "saved");
+    if (status) toast("Removed from saved jobs", { description: job.title, action: { label: "Undo", onClick: undo } });
+  }
+
+  function toggle() {
+    setOpen(!open);
+    if (!open) void loadDetails();
+  }
+
+  // Sized by the list it sits in (an @container), not the screen: compact on phones and in the side column.
   return (
-    <li className="py-5 last:pb-0">
+    <li className="@max-xl:glass-flat @max-xl:rounded-card @max-xl:p-4 @xl:py-5 @xl:last:pb-0">
       {/* The title button covers this whole block, so a click anywhere on it opens the job. */}
       <div className="group relative -m-3 rounded-control p-3 hover:bg-surface-2">
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-3 @xl:gap-4">
           <CompanyIcon name={job.company} />
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-semibold break-words">
@@ -68,7 +103,13 @@ export function JobCard({ job, skills, status }: { job: Job; skills: string[]; s
                 {job.title}
               </button>
             </h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">{[job.company, job.place, job.salary, job.source, job.date].filter(Boolean).join(" · ")}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {job.company}
+              <span className="@max-xl:hidden">
+                {job.company && facts && " · "}
+                {facts}
+              </span>
+            </p>
           </div>
           <p className="shrink-0 text-right">
             <span className={`font-mono text-xl font-bold ${tone}`}>{job.score}</span>
@@ -76,16 +117,19 @@ export function JobCard({ job, skills, status }: { job: Job; skills: string[]; s
           </p>
           <ChevronDown className={`mt-1 size-5 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
         </div>
+        {/* On compact cards the facts get the full width, under the icon and score. */}
+        {facts && <p className="mt-3 text-sm text-muted-foreground @xl:hidden">{facts}</p>}
         {job.reason && <p className="mt-3 text-sm">{job.reason}</p>}
-        {!(open && details) && job.snippet && <p className="mt-3 text-sm text-muted-foreground">{job.snippet}</p>}
+        {!(open && details) && (open || !brief) && job.snippet && <p className="mt-3 text-sm text-muted-foreground @max-xl:line-clamp-3">{job.snippet}</p>}
         {(matched.length > 0 || job.isRemote) && (
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Your skills found in this job">
             {job.isRemote && <li className="badge">Remote</li>}
-            {matched.map((s) => (
-              <li key={s} className="badge border-transparent! bg-brand-soft! text-brand!">
+            {matched.map((s, i) => (
+              <li key={s} className={`badge border-transparent! bg-brand-soft! text-brand! ${!open && i >= COMPACT_SKILLS ? "@max-xl:hidden" : ""}`}>
                 {s}
               </li>
             ))}
+            {!open && matched.length > COMPACT_SKILLS && <li className="badge @xl:hidden">+{matched.length - COMPACT_SKILLS} more</li>}
           </ul>
         )}
       </div>
@@ -118,21 +162,29 @@ export function JobCard({ job, skills, status }: { job: Job; skills: string[]; s
           </p>
         )}
       </div>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <a href={job.url} target="_blank" rel="noopener" className="btn-primary">
+      <div className="mt-5 grid grid-cols-2 gap-2 min-[360px]:@max-xl:[&>*]:px-3! max-[359px]:[&>*]:px-2! max-[359px]:[&_svg]:hidden @xl:mt-6 @xl:flex @xl:flex-wrap">
+        <a href={job.url} target="_blank" rel="noopener" className={`btn-primary ${candidate ? "" : "@max-xl:col-span-2"}`}>
           <ExternalLink className="size-4" aria-hidden="true" />
           View and apply
         </a>
+        {candidate && (
+          <button type="button" className="btn-secondary" onClick={() => setApply("open")}>
+            <Mail className="size-4" aria-hidden="true" />
+            Easy Apply
+          </button>
+        )}
         <a href={practiceUrl(job, details?.text)} target="_blank" rel="noopener" className="btn-secondary" title="Practice for this job in MockMate">
           <Mic className="size-4" aria-hidden="true" />
-          Practice interview
+          <span>
+            Practice<span className="@max-xl:sr-only"> interview</span>
+          </span>
         </a>
-        <button type="button" className="btn-secondary" onClick={() => setSaved(job, status ? null : "saved")} aria-pressed={!!status}>
+        <button type="button" className="btn-secondary" onClick={toggleSaved} aria-pressed={!!status}>
           {status ? <BookmarkCheck className="size-4 text-brand" aria-hidden="true" /> : <Bookmark className="size-4" aria-hidden="true" />}
           {status ? "Saved" : "Save"}
         </button>
         {status && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm">
+          <label className="col-span-2 flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm">
             <input
               type="checkbox"
               className="size-4 accent-[var(--brand)]"
@@ -143,6 +195,9 @@ export function JobCard({ job, skills, status }: { job: Job; skills: string[]; s
           </label>
         )}
       </div>
+      {candidate && apply && (
+        <ApplyDialog job={job} candidate={candidate} open={apply === "open"} onClose={() => setApply("closed")} applied={status === "applied"} loadDetails={loadDetails} />
+      )}
     </li>
   );
 }
